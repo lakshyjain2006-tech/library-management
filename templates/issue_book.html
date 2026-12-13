@@ -121,7 +121,7 @@
       <select id="user_id" name="user_id" class="form-control" required>
         <option value="">— Choose a member —</option>
         {% for member in members %}
-          <option value="{{ member.id }}">{{ member.username }}  ·  {{ member.email }}</option>
+          <option value="{{ member.id }}">{{ member.username }}</option>
         {% endfor %}
       </select>
     </div>

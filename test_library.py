@@ -33,10 +33,7 @@ class LibraryTest(unittest.TestCase):
         self.app.config.update(SESSION_COOKIE_SECURE=True, LOCAL_MEMBER={'username': 'private-user'},
                                LOCAL_ADMIN={'username': 'private-admin', 'password': 'private-value'})
         page = self.client.get('/auth/login', base_url='https://library.example.org').data
-        for role in ('admin', 'member'):
-            self.assertIn(f'data-demo="{role}"'.encode(), page)
-            self.assertIn(f'demo_{role}'.encode(), page)
-            self.assertIn(f'LibraryDemo-{role}'.encode(), page)
+        self.assertNotIn(b'data-demo=', page)
         self.assertNotIn(b'private-user', page)
         self.assertNotIn(b'private-admin', page)
         self.assertNotIn(b'private-value', page)
@@ -57,9 +54,9 @@ class LibraryTest(unittest.TestCase):
             result = client.post(path, base_url=base, headers={'Referer': base + path},
                                  data=dict(username=name, password=password, csrf_token=token))
             self.assertEqual(result.status_code, 302)
-            self.assertIn(b'Demo library', client.get('/books/dashboard', base_url=base).data)
+            self.assertIn(b'Shared library', client.get('/books/dashboard', base_url=base).data)
         with app.app_context():
-            self.assertEqual(User.query.count(), 0)
+            self.assertEqual(User.query.count(), 3)
 
     def test_local_admin_card(self):
         self.app.config['LOCAL_ADMIN'] = dict(username='local-staff', password='example-only')
@@ -67,25 +64,32 @@ class LibraryTest(unittest.TestCase):
         self.assertIn(b'data-username>local-staff<', page)
         self.assertNotIn(b'data-demo="admin"', page)
 
-    def test_demo_isolation(self):
-        for role, path in [('admin', '/auth/admin-login'), ('member', '/auth/login')]:
-            page = self.client.get(path).data
-            self.assertIn(b'data-demo="member"', page)
-            self.assertIn(b'data-demo="admin"', page)
-            page = self.post(path, username='demo_' + role, password='LibraryDemo-' + role,
-                             remember='on')
-            self.assertIn(b'Demo library', page.data)
-            self.assertIsNone(self.client.get_cookie('remember_token'))
-            if role == 'admin':
-                self.post('/books/add', title='Demo only', author='A', isbn='42', copies=1)
-            else:
-                self.assertIn(b'Data analytics', self.client.get('/issues/my').data)
-                self.assertIn(b'Demo only', self.client.get('/books/list').data)
-            self.post('/auth/logout')
-        self.login('admin')
-        self.assertNotIn(b'Demo only', self.client.get('/books/list').data)
+    def test_shared_catalogue(self):
+        from demo import setup_demo
+        self.app = create_app(dict(TESTING=True, SQLALCHEMY_DATABASE_URI='sqlite://',
+                                   PUBLIC_MEMBER_PASSWORD='sample-member',
+                                   PUBLIC_ADMIN_PASSWORD='sample-admin'))
+        self.client = self.app.test_client()
+        self.post('/auth/register', username='new-reader', email='new@example.org',
+                  password='test-password', confirm_password='test-password')
+        self.login('new-reader')
+        self.assertIn(b'<h3>7</h3>', self.client.get('/books/dashboard').data)
+        self.assertNotIn(b'Data analytics', self.client.get('/issues/my').data)
         with self.app.app_context():
-            self.assertEqual(Book.query.count(), 0)
+            book_id = Book.query.filter_by(title='DBMS').one().id
+        self.post(f'/issues/request/{book_id}')
+        reader = self.client
+        self.client = self.app.test_client()
+        self.post('/auth/admin-login', username='admin', password='sample-admin')
+        self.assertIn(b'new-reader', self.client.get('/issues/requests').data)
+        self.assertNotIn(b'new@example.org', self.client.get('/issues/issue').data)
+        self.post('/issues/requests/1/approve')
+        self.assertIn(b'DBMS', reader.get('/issues/my').data)
+        with self.app.app_context():
+            setup_demo(self.app)
+            self.assertEqual(Book.query.count(), 7)
+            self.assertEqual(Book.query.filter_by(title='DBMS').one().available_copies, 15)
+            self.assertEqual(Issue.query.count(), 6)
 
     def test_access(self):
         self.assertEqual(self.client.post('/auth/login').status_code, 400)

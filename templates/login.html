@@ -71,7 +71,7 @@
             <span>Username <b data-username>{{ member.username }}</b></span>
             <span>Password <b data-password>{{ member.password }}</b></span>
           </button>
-        {% else %}
+        {% elif 'member' in demo_accounts %}
           {{ demo_button('member') }}
         {% endif %}
       </form>
@@ -112,7 +112,7 @@
             Username: <code data-username>{{ config.LOCAL_ADMIN.username }}</code><br>
             Password: <code data-password>{{ config.LOCAL_ADMIN.password }}</code>
           </button>
-        {% else %}
+        {% elif 'admin' in demo_accounts %}
           {{ demo_button('admin') }}
         {% endif %}
       </form>

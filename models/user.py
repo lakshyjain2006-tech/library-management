@@ -17,10 +17,11 @@ class User(UserMixin, db.Model):
     # Relationship to issued books
     issues = db.relationship('Issue', backref='user', lazy=True)
 
-    demo_account = False
-
     def get_id(self):
-        return f'demo:{self.id}' if self.demo_account else str(self.id)
+        # A recreated database can reuse numeric IDs. Bind each login to its account.
+        from hashlib import sha256
+        fingerprint = sha256(self.password_hash.encode()).hexdigest()[:24]
+        return f'{self.id}:{fingerprint}'
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)

@@ -11,6 +11,9 @@
     <p class="auth-subtitle">Join the library today — it's free</p>
 
     <form method="POST" action="{{ url_for('auth.register') }}">
+      {% if demo_accounts %}
+      <p class="admin-note">Use fictional details and a unique password. Anyone using the public admin login can see your username, requests and loans.</p>
+      {% endif %}
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 
       <div class="form-group">

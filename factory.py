@@ -9,7 +9,7 @@ from flask_login import LoginManager
 from flask_wtf.csrf import CSRFProtect
 
 from config import Config
-from models import User, db, is_demo
+from models import User, db
 from demo import setup_demo
 
 login_manager = LoginManager()
@@ -19,14 +19,11 @@ login_manager.login_message_category = 'warning'
 
 @login_manager.user_loader
 def load_user(user_id):
-    if user_id.startswith('demo:'):
-        if not is_demo():
-            return None
-        user = db.session.get(User, int(user_id.removeprefix('demo:')))
-        if user:
-            user.demo_account = True
-        return user
-    return db.session.get(User, int(user_id))
+    key, separator, _ = user_id.partition(':')
+    if not separator or not key.isdecimal():
+        return None
+    user = db.session.get(User, int(key))
+    return user if user and user.get_id() == user_id else None
 
 
 def create_app(config=None):
@@ -82,9 +79,8 @@ def create_app(config=None):
         click.echo('Password updated.')
 
     with app.app_context():
-        setup_demo(app)
-        app.jinja_env.globals['is_demo'] = is_demo
         db.create_all()
+        setup_demo(app)
         if not app.testing and os.getenv('ADMIN_PASSWORD') and not User.query.filter_by(role='admin').first():
             admin = User(username=os.getenv('ADMIN_USERNAME', 'admin'),
                          email=os.getenv('ADMIN_EMAIL', 'admin@library.com'), role='admin')

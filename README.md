@@ -46,25 +46,17 @@ For a professor-facing demo, deploy one Linux instance behind HTTPS. Install wit
 `SECRET_KEY` in the hosting dashboard. The host must supply `PORT`. Keep instance/
 and local database files out of the upload. No ADMIN_PASSWORD is needed for the demo.
 
-Both login tabs offer clickable sample credentials on the public site. All visitors
-share the same temporary demo library. Use one worker and one thread so it stays
-consistent. Restarting resets demo changes, even when DATABASE_URL is configured.
-For a quick walkthrough, request DBMS as a demo member, log out, then approve
-the request under Book Requests as the demo admin.
+The catalogue, accounts, requests and loans all use one SQLAlchemy database.
+Set DATABASE_URL to persistent PostgreSQL storage on hosted services with temporary disks.
+A fresh instance without persistent storage starts over after a redeploy.
 
-To show the same usernames as the local login cards, set these hosting variables
-before starting the app. Each value is displayed in plain text on the login page.
+For a public classroom demo only, configure both PUBLIC_MEMBER_PASSWORD (Lakshy_001)
+and PUBLIC_ADMIN_PASSWORD (admin). These passwords appear on the login page.
+Anyone using the admin card can manage stock and see member usernames and loan history.
+Use fictional details only. Leave both unset for a private installation.
 
-| Public variable | Clickable account |
-| --- | --- |
-| PUBLIC_MEMBER_PASSWORD | Lakshy_001 |
-| PUBLIC_ADMIN_PASSWORD | admin |
-
-Choose passwords used only for this public project. Leave a variable unset to keep
-the corresponding generic demo card. Public logins use the shared sample database.
-Keep ADMIN_PASSWORD private and distinct from PUBLIC_ADMIN_PASSWORD. Never upload
-instance/member.json or your local database.
-
+On first startup with both public logins configured, an empty library receives
+seven college titles and five example loans. Existing catalogues are preserved.
 - The app creates missing tables automatically. Back up database/library.db before upgrading. The optional database/library.sql is a SQLite reference with sample books. It is unnecessary for normal startup.
 - Local sessions use a generated key in instance/secret. Keep it private. Changing the key signs users out.
 - For HTTPS deployment set ENVIRONMENT=production, a private random SECRET_KEY shared across workers, and DATABASE_URL for persistent storage. Use a production WSGI server with app:app. Initialize the first administrator in a single process before starting multiple workers.
