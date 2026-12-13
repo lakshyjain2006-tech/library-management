@@ -6,11 +6,10 @@
 {% macro demo_button(role) %}
   <button type="button" class="{{ 'admin-note admin-card mt-2' if role == 'admin' else 'member-card' }}"
           data-demo="{{ role }}" onclick="fillCredentials(this)">
-    <strong>Click to fill demo {{ role }} credentials</strong>
+    <strong>Click to fill {{ role }} credentials</strong>
     <span>Username <b data-username>{{ demo_accounts[role].username }}</b></span>
     <span>Password <b data-password>{{ demo_accounts[role].password }}</b></span>
   </button>
-  <p class="auth-footer mt-2" role="status">Try the {{ role }} view with shared sample data.</p>
 {% endmacro %}
 <div class="auth-page">
   <div class="auth-card">

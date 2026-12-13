@@ -54,7 +54,9 @@ class LibraryTest(unittest.TestCase):
             result = client.post(path, base_url=base, headers={'Referer': base + path},
                                  data=dict(username=name, password=password, csrf_token=token))
             self.assertEqual(result.status_code, 302)
-            self.assertIn(b'Shared library', client.get('/books/dashboard', base_url=base).data)
+            dashboard = client.get('/books/dashboard', base_url=base).data
+            self.assertIn(b'<h3>7</h3>', dashboard)
+            self.assertNotIn(b'Public administrators can see', dashboard)
         with app.app_context():
             self.assertEqual(User.query.count(), 3)
 

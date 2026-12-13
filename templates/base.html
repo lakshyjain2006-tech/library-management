@@ -67,9 +67,6 @@
 
   <!-- ── Page Content ───────────────────────────────────── -->
   <main class="main-content">
-    {% if demo_accounts and current_user.is_authenticated %}
-      <p class="admin-note" role="status">Shared library · Public administrators can see usernames, requests and loans. Use fictional details.</p>
-    {% endif %}
     {% block content %}{% endblock %}
   </main>
 
