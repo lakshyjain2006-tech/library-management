@@ -7,11 +7,12 @@ ENVIRONMENT = os.environ.get("ENVIRONMENT", "development")
 
 
 class Config:
+    # These values are intentionally visible to every visitor when configured.
+    PUBLIC_MEMBER_PASSWORD = os.getenv("PUBLIC_MEMBER_PASSWORD")
+    PUBLIC_ADMIN_PASSWORD = os.getenv("PUBLIC_ADMIN_PASSWORD")
 
-    SECRET_KEY = os.environ.get(
-        "SECRET_KEY",
-        "dev-secret-key-change-in-production"
-    )
+    SECRET_KEY = os.getenv("SECRET_KEY")
+    MAX_CONTENT_LENGTH = 1024 * 1024
 
     if DATABASE_URL:
 
@@ -43,6 +44,8 @@ class Config:
     FINE_PER_DAY = 5
     MAX_BORROW_DAYS = 14
 
+    REMEMBER_COOKIE_SECURE = ENVIRONMENT == "production"
+    REMEMBER_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SESSION_COOKIE_SECURE = (ENVIRONMENT == "production")

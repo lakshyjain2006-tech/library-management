@@ -21,7 +21,7 @@
     </div>
 
     <!-- Hamburger (mobile) -->
-    <button class="nav-hamburger" id="navToggle" aria-label="Toggle navigation" aria-expanded="false">
+    <button class="nav-hamburger" id="navToggle" aria-label="Toggle navigation" aria-controls="navLinks" aria-expanded="false">
       <span></span><span></span><span></span>
     </button>
 
@@ -36,10 +36,14 @@
         {% else %}
           <li><a href="{{ url_for('issues.my_issues') }}">My Issues</a></li>
         {% endif %}
-        <li><a href="{{ url_for('auth.logout') }}" class="btn-logout">
+        <li><a href="{{ url_for('issues.requests_list') }}">{{ 'Book Requests' if current_user.is_admin() else 'My Requests' }}</a></li>
+        <li><form method="POST" action="{{ url_for('auth.logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <button type="submit" class="btn-logout">
           {% if current_user.is_admin() %}🔐{% else %}👤{% endif %}
           {{ current_user.username }} &nbsp;·&nbsp; Logout
-        </a></li>
+          </button>
+        </form></li>
       {% else %}
         <li><a href="{{ url_for('auth.login') }}">Login</a></li>
         <li><a href="{{ url_for('auth.register') }}">Register</a></li>
@@ -63,6 +67,9 @@
 
   <!-- ── Page Content ───────────────────────────────────── -->
   <main class="main-content">
+    {% if is_demo() %}
+      <p class="admin-note" role="status">Demo library · Shared sample data only. Please use fictional details.</p>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 

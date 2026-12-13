@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% set admin = current_user.is_admin() %}
+{% block title %}Book Requests – Acropolis Library Management{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{{ 'Book Requests' if admin else 'My Requests' }}</h1>
+    <p>{{ 'Approving a request issues the book immediately.' if admin else 'A request does not reserve a copy. Approved books appear in My Issues.' }}</p>
+  </div>
+  <a class="btn btn-secondary" href="{{ url_for('books.list_books') }}">Browse Books</a>
+</div>
+{% if requests %}
+<div class="table-wrapper">
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Book</th>
+        {% if admin %}<th>Member</th>{% endif %}
+        <th>Requested</th><th>Available</th><th>Status</th><th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in requests %}
+      <tr>
+        <td><strong>{{ item.book.title }}</strong><br><small>{{ item.book.isbn }}</small></td>
+        {% if admin %}<td>{{ item.user.username }}</td>{% endif %}
+        <td>{{ item.created_at.strftime('%d %b %Y') }}</td>
+        <td>{{ item.book.available_copies }}</td>
+        <td><span class="badge badge-{{ {'pending':'pending', 'approved':'success', 'declined':'danger', 'cancelled':'info'}[item.status] }}">{{ item.status|capitalize }}</span></td>
+        <td>
+          {% if item.status == 'pending' %}
+          <form method="post" action="{{ url_for('issues.close_request', request_id=item.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% if admin %}
+              {% if item.book.is_available() %}
+                <button class="btn btn-sm btn-primary" formaction="{{ url_for('issues.approve_request', request_id=item.id) }}">Approve &amp; Issue</button>
+              {% else %}
+                <span class="text-muted">Out of stock</span>
+              {% endif %}
+            {% endif %}
+            <button class="btn btn-sm btn-secondary">{{ 'Decline' if admin else 'Cancel' }}</button>
+          </form>
+          {% elif item.status == 'approved' %}
+            <a href="{{ url_for('issues.my_issues') }}">My Issues</a>
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state">{{ 'No pending requests.' if admin else 'No requests yet. Choose Request Book in the catalogue to get started.' }}</div>
+{% endif %}
+{% endblock %}

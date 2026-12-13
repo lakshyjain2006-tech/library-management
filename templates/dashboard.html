@@ -73,6 +73,11 @@
       <div class="action-icon">🔍</div>
       Browse Books
     </a>
+    <a href="{{ url_for('issues.requests_list') }}" class="action-card">
+      <div class="action-icon">📚</div>
+      {{ 'Book Requests' if current_user.is_admin() else 'My Requests' }}
+      {% if request_count %}<span class="action-badge">{{ request_count }}</span>{% endif %}
+    </a>
 
     {% if current_user.is_admin() %}
       <a href="{{ url_for('books.add_book') }}" class="action-card">
@@ -116,8 +121,8 @@
           <th>Issued On</th>
           <th>Due Date</th>
           <th>Status</th>
-          <th>Fine</th>
-          <th>Action</th>
+          <th title="Estimated until staff confirm receipt">Fine</th>
+          <th>{{ 'Member' if current_user.is_admin() else 'Action' }}</th>
         </tr>
       </thead>
       <tbody>
@@ -138,15 +143,19 @@
             {% endif %}
           </td>
           <td>
-            {% if issue.fine %}
-              <span style="color:var(--danger-text);font-weight:600;">₹{{ '%.2f' | format(issue.fine) }}</span>
+            {% set amount = issue.fine if issue.status == 'returned' else issue.calculate_fine() %}
+            {% if amount %}
+              <span style="color:var(--danger-text);font-weight:600;">₹{{ '%.2f' | format(amount) }}</span>
             {% else %}—{% endif %}
           </td>
           <td>
-            {% if issue.status == 'issued' %}
+            {% if current_user.is_admin() %}
+              {{ issue.user.username }}
+            {% elif issue.status == 'issued' %}
               <form method="POST" action="{{ url_for('issues.request_return', issue_id=issue.id) }}" style="display:inline;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                 <button type="submit" class="btn btn-sm btn-warning"
-                  onclick="return confirm('Request to return this book? An admin will verify.');">
+                  data-confirm="Request to return this book? An admin will verify." onclick="return confirm(this.dataset.confirm)">
                   📬 Return
                 </button>
               </form>

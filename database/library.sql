@@ -1,6 +1,6 @@
 -- ============================================================
 --  Library Management System – SQL Schema & Seed Data
---  Compatible with: SQLite (default) and MySQL/PostgreSQL
+--  Compatible with: SQLite only
 --  Note: The app uses SQLAlchemy which auto-creates these
 --        tables via db.create_all(). This file is provided
 --        for reference, manual setup, or migration purposes.
@@ -40,16 +40,27 @@ CREATE TABLE IF NOT EXISTS books (
 -- ------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS issues (
     id          INTEGER     PRIMARY KEY AUTOINCREMENT,
-    user_id     INTEGER     NOT NULL REFERENCES users(id)  ON DELETE CASCADE,
-    book_id     INTEGER     NOT NULL REFERENCES books(id)  ON DELETE CASCADE,
+    user_id     INTEGER     NOT NULL REFERENCES users(id) ,
+    book_id     INTEGER     NOT NULL REFERENCES books(id) ,
     issue_date  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
     due_date    DATETIME    NOT NULL,
     return_date DATETIME,
-    status      VARCHAR(20) NOT NULL DEFAULT 'issued',     -- 'issued' | 'returned'
+    status      VARCHAR(20) NOT NULL DEFAULT 'issued',     -- 'issued' | 'pending_return' | 'returned'
     fine        REAL        NOT NULL DEFAULT 0.0
 );
 
 -- Index for fast lookups by user and status
+CREATE TABLE IF NOT EXISTS book_requests (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    book_id INTEGER NOT NULL REFERENCES books(id),
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    status VARCHAR(16) NOT NULL DEFAULT 'pending'
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_pending_request
+    ON book_requests(user_id, book_id) WHERE status = 'pending';
+CREATE INDEX IF NOT EXISTS ix_book_requests_book_id ON book_requests(book_id);
+
 CREATE INDEX IF NOT EXISTS idx_issues_user   ON issues(user_id);
 CREATE INDEX IF NOT EXISTS idx_issues_book   ON issues(book_id);
 CREATE INDEX IF NOT EXISTS idx_issues_status ON issues(status);
@@ -58,31 +69,6 @@ CREATE INDEX IF NOT EXISTS idx_issues_status ON issues(status);
 -- ============================================================
 --  SEED DATA  (sample records for development / testing)
 -- ============================================================
-
--- Admin user  (password: Admin@123)
--- Hash generated with werkzeug.security.generate_password_hash('Admin@123')
-INSERT OR IGNORE INTO users (username, email, password_hash, role) VALUES
-(
-    'admin',
-    'admin@library.com',
-    'scrypt:32768:8:1$placeholder$hashed_value_replace_me',
-    'admin'
-);
-
--- Member users  (password: Member@123)
-INSERT OR IGNORE INTO users (username, email, password_hash, role) VALUES
-(
-    'alice',
-    'alice@example.com',
-    'scrypt:32768:8:1$placeholder$hashed_value_replace_me',
-    'member'
-),
-(
-    'bob',
-    'bob@example.com',
-    'scrypt:32768:8:1$placeholder$hashed_value_replace_me',
-    'member'
-);
 
 -- Sample books
 INSERT OR IGNORE INTO books (title, author, isbn, category, total_copies, available_copies) VALUES

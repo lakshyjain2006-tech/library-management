@@ -65,8 +65,8 @@
 
         <td>
           {% if issue.is_overdue() %}
-            {% set days = ((issue.return_date or now) - issue.due_date).days %}
-            <span class="badge badge-danger">⚠ {{ days }} day{{ 's' if days != 1 }}</span>
+            {% set days = issue.overdue_days() %}
+            <span class="badge badge-danger">⚠ {{ (days|string ~ ' days') if days > 1 else ('1 day' if days else 'Under 1 day') }}</span>
           {% else %}
             <span class="badge badge-success">✓ On time</span>
           {% endif %}
@@ -87,8 +87,9 @@
             <form method="POST"
                   action="{{ url_for('issues.confirm_return', issue_id=issue.id) }}"
                   style="display:inline;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <button type="submit" class="btn btn-sm btn-success"
-                onclick="return confirm('Confirm physical return of "{{ issue.book.title }}" from {{ issue.user.username }}?');">
+                data-confirm="Confirm physical return of &quot;{{ issue.book.title }}&quot; from {{ issue.user.username }}?" onclick="return confirm(this.dataset.confirm)">
                 ✓ Confirm
               </button>
             </form>
@@ -97,8 +98,9 @@
             <form method="POST"
                   action="{{ url_for('issues.reject_return', issue_id=issue.id) }}"
                   style="display:inline;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <button type="submit" class="btn btn-sm btn-reject"
-                onclick="return confirm('Reject this return request? The book will remain issued to {{ issue.user.username }}.');">
+                data-confirm="Reject this return request? The book will remain issued to {{ issue.user.username }}." onclick="return confirm(this.dataset.confirm)">
                 ✗ Reject
               </button>
             </form>

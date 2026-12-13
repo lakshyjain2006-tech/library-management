@@ -1,9 +1,27 @@
-from flask import Blueprint, render_template, redirect, url_for, flash, request
+import re
+from sqlalchemy.exc import IntegrityError
+from flask import Blueprint, current_app, render_template, redirect, url_for, flash, request
+from sqlalchemy.orm import Session
 from flask_login import login_user, logout_user, login_required, current_user
 from models import db
 from models.user import User
 
 auth_bp = Blueprint('auth', __name__)
+
+
+def authenticate(username, password, role, remember):
+    account = current_app.extensions['demo_accounts'][role]
+    if username == account['username'] and password == account['password']:
+        with Session(current_app.extensions['demo_engine']) as sample:
+            user = sample.query(User).filter_by(username=username, role=role).first()
+            if not user or not user.check_password(password):
+                return False
+            user.demo_account = True
+            return login_user(user, remember=False)
+    user = User.query.filter_by(username=username).first()
+    if not user or not user.check_password(password) or user.role != role:
+        return False
+    return login_user(user, remember=remember)
 
 
 # ── Member login ────────────────────────────────────────────────────────────
@@ -17,17 +35,9 @@ def login():
         password = request.form.get('password', '')
         remember = bool(request.form.get('remember'))
 
-        user = User.query.filter_by(username=username).first()
-
-        if user and user.check_password(password):
-            # Prevent admins from logging in through the member portal
-            if user.is_admin():
-                flash('Please use the Admin Login tab.', 'warning')
-                return render_template('login.html', active_tab='admin')
-            login_user(user, remember=remember)
-            next_page = request.args.get('next')
+        if authenticate(username, password, 'member', remember):
             flash('Logged in successfully!', 'success')
-            return redirect(next_page or url_for('books.dashboard'))
+            return redirect(url_for('books.dashboard'))
         else:
             flash('Invalid username or password.', 'danger')
 
@@ -45,14 +55,8 @@ def admin_login():
         password = request.form.get('password', '')
         remember = bool(request.form.get('remember'))
 
-        user = User.query.filter_by(username=username).first()
-
-        if user and user.check_password(password):
-            if not user.is_admin():
-                flash('Access denied. This portal is for admins only.', 'danger')
-                return render_template('login.html', active_tab='admin')
-            login_user(user, remember=remember)
-            flash(f'Welcome, Admin {user.username}!', 'success')
+        if authenticate(username, password, 'admin', remember):
+            flash(f'Welcome, Admin {current_user.username}!', 'success')
             return redirect(url_for('books.dashboard'))
         else:
             flash('Invalid admin credentials.', 'danger')
@@ -76,11 +80,20 @@ def register():
             flash('All fields are required.', 'danger')
             return render_template('register.html')
 
+        if len(username) > 80 or len(email) > 120 or not re.fullmatch(r'[^@\s]+@[^@\s]+\.[^@\s]+', email):
+            flash('Enter a valid email and a username of up to 80 characters.', 'danger')
+            return render_template('register.html')
+
+        if len(password) < 8:
+            flash('Use at least 8 characters for your password.', 'danger')
+            return render_template('register.html')
+
         if password != confirm:
             flash('Passwords do not match.', 'danger')
             return render_template('register.html')
 
-        if User.query.filter_by(username=username).first():
+        public_names = {a['username'] for a in current_app.extensions['demo_accounts'].values()}
+        if username in public_names or User.query.filter_by(username=username).first():
             flash('Username already taken.', 'danger')
             return render_template('register.html')
 
@@ -91,7 +104,12 @@ def register():
         user = User(username=username, email=email, role='member')
         user.set_password(password)
         db.session.add(user)
-        db.session.commit()
+        try:
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            flash('Username or email already registered.', 'danger')
+            return render_template('register.html')
 
         flash('Account created! Please log in.', 'success')
         return redirect(url_for('auth.login'))
@@ -100,7 +118,7 @@ def register():
 
 
 # ── Logout ──────────────────────────────────────────────────────────────────
-@auth_bp.route('/logout')
+@auth_bp.post('/logout')
 @login_required
 def logout():
     logout_user()

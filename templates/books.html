@@ -6,18 +6,19 @@
 <div class="page-header">
   <div>
     <h1>📖 Book Catalogue</h1>
-    <p>Browse and manage the library collection</p>
+    <p>{{ 'Browse and manage the library collection' if current_user.is_admin() else 'Request an available book for staff approval.' }}</p>
   </div>
-  {% if current_user.is_admin() %}
+  {% if not show_form and current_user.is_admin() %}
     <a href="{{ url_for('books.add_book') }}" class="btn btn-primary">＋ Add Book</a>
   {% endif %}
 </div>
 
+{% if not show_form %}
 <!-- Search & Filter -->
 <form method="GET" action="{{ url_for('books.list_books') }}" class="search-bar">
-  <input type="text" name="q" class="form-control"
-    placeholder="🔍  Search by title or author…" value="{{ query or '' }}" />
-  <select name="category" class="form-control">
+  <input type="text" name="q" aria-label="Search catalogue" class="form-control"
+    placeholder="🔍  Search title, author or ISBN…" value="{{ query or '' }}" />
+  <select aria-label="Category" name="category" class="form-control">
     <option value="">All Categories</option>
     {% for cat in categories %}
       {% if cat[0] %}
@@ -31,34 +32,36 @@
   {% endif %}
 </form>
 
+{% endif %}
 <!-- Add Book Form -->
 {% if show_form and current_user.is_admin() %}
 <div class="card form-card" style="margin-bottom:1.5rem;">
-  <h2>➕ Add New Book</h2>
-  <form method="POST" action="{{ url_for('books.add_book') }}">
+  <h2>{{ 'Edit Book' if book else 'Add New Book' }}</h2>
+  <form method="POST" action="{{ request.path }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     <div class="form-row">
       <div class="form-group">
         <label for="title">Title *</label>
-        <input type="text" id="title" name="title" class="form-control" placeholder="Book title" required />
+        <input type="text" id="title" maxlength="200" value="{{ request.form.get('title', (book.title or '') if book else '') }}" name="title" class="form-control" placeholder="Book title" required />
       </div>
       <div class="form-group">
         <label for="author">Author *</label>
-        <input type="text" id="author" name="author" class="form-control" placeholder="Author name" required />
+        <input type="text" id="author" maxlength="150" value="{{ request.form.get('author', (book.author or '') if book else '') }}" name="author" class="form-control" placeholder="Author name" required />
       </div>
     </div>
     <div class="form-row">
       <div class="form-group">
         <label for="isbn">ISBN *</label>
-        <input type="text" id="isbn" name="isbn" class="form-control" placeholder="e.g. 978-0-00-000000-0" required />
+        <input type="text" id="isbn" maxlength="20" value="{{ request.form.get('isbn', (book.isbn or '') if book else '') }}" name="isbn" class="form-control" placeholder="e.g. 978-0-00-000000-0" required />
       </div>
       <div class="form-group">
         <label for="category">Category</label>
-        <input type="text" id="category" name="category" class="form-control" placeholder="e.g. Fiction, Science" />
+        <input type="text" id="category" maxlength="80" value="{{ request.form.get('category', (book.category or '') if book else '') }}" name="category" class="form-control" placeholder="e.g. Fiction, Science" />
       </div>
     </div>
     <div class="form-group" style="max-width:180px;">
-      <label for="copies">Number of Copies *</label>
-      <input type="number" id="copies" name="copies" class="form-control" value="1" min="1" required />
+      <label for="copies">Total Copies *</label>
+      <input type="number" id="copies" name="copies" class="form-control" value="{{ request.form.get('copies', book.total_copies if book else 1) }}" min="1" required />
     </div>
     <div style="display:flex;gap:.75rem;flex-wrap:wrap;">
       <button type="submit" class="btn btn-primary">Save Book</button>
@@ -66,7 +69,7 @@
     </div>
   </form>
 </div>
-{% endif %}
+{% else %}
 
 <!-- Book Table -->
 {% if books %}
@@ -82,7 +85,7 @@
         <th>Total</th>
         <th>Available</th>
         <th>Status</th>
-        {% if current_user.is_admin() %}<th>Action</th>{% endif %}
+        <th>Action</th>
       </tr>
     </thead>
     <tbody>
@@ -106,10 +109,27 @@
         </td>
         {% if current_user.is_admin() %}
         <td>
-          <form method="POST" action="{{ url_for('books.delete_book', book_id=book.id) }}"
-                onsubmit="return confirm('Delete «{{ book.title }}»? This cannot be undone.');">
+          <a class="btn btn-sm btn-secondary" href="{{ url_for('books.edit_book', book_id=book.id) }}">Edit</a>
+          <form style="display:inline" method="POST" action="{{ url_for('books.delete_book', book_id=book.id) }}"
+                data-confirm="Delete «{{ book.title }}»? This cannot be undone." onsubmit="return confirm(this.dataset.confirm)">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
             <button type="submit" class="btn btn-sm btn-danger">Delete</button>
           </form>
+        </td>
+        {% else %}
+        <td>
+          {% if book.id in borrowed %}
+            <a href="{{ url_for('issues.my_issues') }}">On loan to you</a>
+          {% elif book.id in requested %}
+            <a class="badge badge-pending" href="{{ url_for('issues.requests_list') }}">Requested</a>
+          {% elif book.is_available() %}
+            <form method="post" action="{{ url_for('issues.request_book', book_id=book.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-primary" aria-label="Request Book – {{ book.title }}">Request Book</button>
+            </form>
+          {% else %}
+            <span class="text-muted">Unavailable</span>
+          {% endif %}
         </td>
         {% endif %}
       </tr>
@@ -121,11 +141,12 @@
 <div class="empty-state">
   <div class="empty-icon">📭</div>
   <p>No books found.
-    {% if current_user.is_admin() %}
+    {% if current_user.is_admin() and not query and not selected_category %}
       <a href="{{ url_for('books.add_book') }}">Add the first one →</a>
     {% endif %}
   </p>
 </div>
 {% endif %}
 
+{% endif %}
 {% endblock %}

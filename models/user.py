@@ -17,6 +17,11 @@ class User(UserMixin, db.Model):
     # Relationship to issued books
     issues = db.relationship('Issue', backref='user', lazy=True)
 
+    demo_account = False
+
+    def get_id(self):
+        return f'demo:{self.id}' if self.demo_account else str(self.id)
+
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
 

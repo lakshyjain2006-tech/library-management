@@ -37,7 +37,7 @@
         <th>Due Date</th>
         <th>Returned On</th>
         <th>Status</th>
-        <th>Fine (₹)</th>
+        <th title="Estimated until staff confirm receipt">Fine (₹)</th>
         {% if view == 'my' %}<th>Action</th>{% endif %}
       </tr>
     </thead>
@@ -51,7 +51,7 @@
         <td class="fw-bold">{{ issue.book.title }}</td>
         <td>{{ issue.issue_date.strftime('%d %b %Y') }}</td>
         <td>{{ issue.due_date.strftime('%d %b %Y') }}</td>
-        <td>{{ issue.return_date.strftime('%d %b %Y') if issue.return_date else '—' }}</td>
+        <td>{{ issue.return_date.strftime('%d %b %Y') if issue.status == 'returned' else '—' }}</td>
         <td>
           {% if issue.status == 'returned' %}
             <span class="badge badge-success">✓ Returned</span>
@@ -64,8 +64,9 @@
           {% endif %}
         </td>
         <td>
-          {% if issue.fine %}
-            <span style="color:var(--danger-text);font-weight:700;">{{ '%.2f' | format(issue.fine) }}</span>
+          {% set amount = issue.fine if issue.status == 'returned' else issue.calculate_fine() %}
+            {% if amount %}
+            <span style="color:var(--danger-text);font-weight:700;">{{ '%.2f' | format(amount) }}</span>
           {% else %}
             <span class="text-muted">0.00</span>
           {% endif %}
@@ -74,8 +75,9 @@
         <td>
           {% if issue.status == 'issued' %}
             <form method="POST" action="{{ url_for('issues.request_return', issue_id=issue.id) }}" style="display:inline;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
               <button type="submit" class="btn btn-sm btn-warning"
-                onclick="return confirm('Request to return "{{ issue.book.title }}"? An admin will verify the physical return.');">
+                data-confirm="Request to return &quot;{{ issue.book.title }}&quot;? An admin will verify the physical return." onclick="return confirm(this.dataset.confirm)">
                 📬 Request Return
               </button>
             </form>
@@ -109,8 +111,11 @@
 </div>
 
 <div class="card form-card">
-  {% if books %}
+  {% if not members %}
+  <p>Ask a member to register before issuing a book.</p>
+  {% elif books %}
   <form method="POST" action="{{ url_for('issues.issue_book') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
     <div class="form-group">
       <label for="user_id">Select Member *</label>
       <select id="user_id" name="user_id" class="form-control" required>

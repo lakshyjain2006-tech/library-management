@@ -27,14 +27,13 @@ class Issue(db.Model):
             max_days = current_app.config.get('MAX_BORROW_DAYS', 14)
             self.due_date = datetime.utcnow() + timedelta(days=max_days)
 
+    def overdue_days(self):
+        """Count complete 24-hour periods until staff confirm the return."""
+        end = self.return_date if self.status == 'returned' else None
+        return max(0, ((end or datetime.utcnow()) - self.due_date).days)
+
     def calculate_fine(self):
-        """Calculate overdue fine based on return_date (or now if not yet returned)."""
-        check_date = self.return_date if self.return_date else datetime.utcnow()
-        overdue_days = (check_date - self.due_date).days
-        if overdue_days > 0:
-            fine_per_day = current_app.config.get('FINE_PER_DAY', 5)
-            return overdue_days * fine_per_day
-        return 0.0
+        return self.overdue_days() * current_app.config['FINE_PER_DAY']
 
     def is_overdue(self):
         """True only when the book is still out (issued/pending) and past due date."""

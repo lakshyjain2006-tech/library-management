@@ -1,10 +1,26 @@
 'use strict';
 
+// Use the rendered headers so role-specific columns stay aligned.
+document.querySelectorAll('.table').forEach(table => {
+  const headers = Array.from(table.tHead.rows[0].cells, th => th.textContent.trim());
+  table.querySelectorAll('tbody td').forEach(cell => {
+    cell.dataset.label = headers[cell.cellIndex];
+  });
+  table.closest('.table-wrapper').classList.add('card-ready');
+});
+
 /* ── Hamburger nav toggle ─────────────────────────────────── */
 (function () {
   const toggle = document.getElementById('navToggle');
   const links  = document.getElementById('navLinks');
   if (!toggle || !links) return;
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && links.classList.contains('open')) {
+      toggle.click();
+      toggle.focus();
+    }
+  });
 
   toggle.addEventListener('click', function () {
     const open = links.classList.toggle('open');
@@ -37,7 +53,7 @@
 
 /* ── Auto-dismiss flash alerts (4 s) ─────────────────────── */
 (function () {
-  document.querySelectorAll('.alert').forEach(function (el) {
+  document.querySelectorAll('.flash-container .alert-success').forEach(function (el) {
     setTimeout(function () {
       el.style.transition = 'opacity .4s ease, transform .4s ease';
       el.style.opacity    = '0';
@@ -70,7 +86,7 @@
   input.addEventListener('input', function () {
     const q = this.value.toLowerCase().trim();
     tbody.querySelectorAll('tr').forEach(function (row) {
-      row.style.display = (!q || row.textContent.toLowerCase().includes(q)) ? '' : 'none';
+      row.style.display = (!q || Array.from(row.cells).slice(1, 4).some(cell => cell.textContent.toLowerCase().includes(q))) ? '' : 'none';
     });
   });
 })();

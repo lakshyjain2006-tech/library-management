@@ -2,6 +2,16 @@
 {% block title %}Login – Acropolis Library Management{% endblock %}
 
 {% block content %}
+{% set local_login = not config.SESSION_COOKIE_SECURE and request.remote_addr in ('127.0.0.1', '::1') and request.host.split(':')[0] in ('localhost', '127.0.0.1') %}
+{% macro demo_button(role) %}
+  <button type="button" class="{{ 'admin-note admin-card mt-2' if role == 'admin' else 'member-card' }}"
+          data-demo="{{ role }}" onclick="fillCredentials(this)">
+    <strong>Click to fill demo {{ role }} credentials</strong>
+    <span>Username <b data-username>{{ demo_accounts[role].username }}</b></span>
+    <span>Password <b data-password>{{ demo_accounts[role].password }}</b></span>
+  </button>
+  <p class="auth-footer mt-2" role="status">Try the {{ role }} view with shared sample data.</p>
+{% endmacro %}
 <div class="auth-page">
   <div class="auth-card">
 
@@ -34,7 +44,8 @@
     <div class="tab-panel" id="panel-member" role="tabpanel"
          {% if active_tab == 'admin' %}style="display:none"{% endif %}>
 
-      <form method="POST" action="{{ url_for('auth.login') }}" novalidate>
+      <form method="POST" action="{{ url_for('auth.login') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <div class="form-group">
           <label for="m-username">Username</label>
           <input type="text" id="m-username" name="username" class="form-control"
@@ -53,6 +64,16 @@
           <label for="m-remember">Keep me signed in</label>
         </div>
         <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+        {% if local_login and config.get('LOCAL_MEMBER') %}
+          {% set member = config.LOCAL_MEMBER %}
+          <button type="button" class="member-card" onclick="fillCredentials(this)">
+            <strong>Click to fill member login</strong>
+            <span>Username <b data-username>{{ member.username }}</b></span>
+            <span>Password <b data-password>{{ member.password }}</b></span>
+          </button>
+        {% else %}
+          {{ demo_button('member') }}
+        {% endif %}
       </form>
 
       <hr class="divider" />
@@ -65,7 +86,8 @@
     <div class="tab-panel" id="panel-admin" role="tabpanel"
          {% if active_tab != 'admin' %}style="display:none"{% endif %}>
 
-      <form method="POST" action="{{ url_for('auth.admin_login') }}" novalidate>
+      <form method="POST" action="{{ url_for('auth.admin_login') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <div class="form-group">
           <label for="a-username">Admin Username</label>
           <input type="text" id="a-username" name="username" class="form-control"
@@ -84,15 +106,30 @@
           <label for="a-remember">Keep me signed in</label>
         </div>
         <button type="submit" class="btn btn-admin btn-block">Sign In as Admin</button>
+        {% if local_login and config.get('LOCAL_ADMIN') %}
+          <button type="button" class="admin-note admin-card mt-2" onclick="fillCredentials(this)">
+            <strong>Click to fill admin credentials</strong><br>
+            Username: <code data-username>{{ config.LOCAL_ADMIN.username }}</code><br>
+            Password: <code data-password>{{ config.LOCAL_ADMIN.password }}</code>
+          </button>
+        {% else %}
+          {{ demo_button('admin') }}
+        {% endif %}
       </form>
-
-      <p class="admin-note mt-2">🔒 Restricted access. Authorised personnel only.</p>
     </div>
 
   </div>
 </div>
 
 <script>
+function fillCredentials(button) {
+  const form = button.form;
+  form.elements.username.value = button.querySelector('[data-username]').textContent;
+  form.elements.password.value = button.querySelector('[data-password]').textContent;
+  form.elements.remember.checked = false;
+  form.querySelector('[type="submit"]').focus();
+}
+
 function switchTab(role) {
   ['member','admin'].forEach(r => {
     document.getElementById('panel-' + r).style.display = r === role ? '' : 'none';
