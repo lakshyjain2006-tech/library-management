@@ -49,7 +49,7 @@ and local database files out of the upload. No ADMIN_PASSWORD is needed for the 
 Both login tabs offer clickable sample credentials on the public site. All visitors
 share the same temporary demo library. Use one worker and one thread so it stays
 consistent. Restarting resets demo changes, even when DATABASE_URL is configured.
-For a quick walkthrough, request Clean Code as a demo member, log out, then approve
+For a quick walkthrough, request DBMS as a demo member, log out, then approve
 the request under Book Requests as the demo admin.
 
 To show the same usernames as the local login cards, set these hosting variables

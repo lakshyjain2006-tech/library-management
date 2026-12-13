@@ -79,7 +79,7 @@ class LibraryTest(unittest.TestCase):
             if role == 'admin':
                 self.post('/books/add', title='Demo only', author='A', isbn='42', copies=1)
             else:
-                self.assertIn(b'The Great Gatsby', self.client.get('/issues/my').data)
+                self.assertIn(b'Data analytics', self.client.get('/issues/my').data)
                 self.assertIn(b'Demo only', self.client.get('/books/list').data)
             self.post('/auth/logout')
         self.login('admin')
